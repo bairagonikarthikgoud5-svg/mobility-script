@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scribe Ride-Sharing Hub - 100% Blind Accessible</title>
+    <style>
+        :root {
+            /* WCAG AAA High-Contrast Palette */
+            --bg-black: #000000;
+            --accent-yellow: #ffff00;
+            --pure-white: #ffffff;
+            --alert-red: #ff3333;
+            --focus-outline: #00ffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: var(--bg-black);
+            color: var(--pure-white);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            overflow-x: hidden;
+        }
+
+        /* Screen reader utility class for descriptive labels */
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* 1. AUTHENTICATION LANDING SCREEN */
+        #login-screen {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            flex: 1;
+            text-align: center;
+            padding: 20px;
+        }
+
+        /* 2. MAIN APPLICATION CONSOLE CONTAINER (Initially Hidden) */
+        #app-dashboard {
+            display: none;
+            flex-direction: column;
+            flex: 1;
+            width: 100%;
+        }
+
+        header {
+            text-align: center;
+            padding: 15px 0;
+            border-bottom: 6px solid var(--accent-yellow);
+            margin-bottom: 20px;
+        }
+
+        header h1 {
+            color: var(--accent-yellow);
+            font-size: 2.2rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        /* Giant Layout Split Screen Setup mimicking Ola/Rapido single-tap access */
+        .grid-layout {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            flex: 1;
+        }
+
+        /* Massive, high-contrast touch areas designed for blind user tactile feedback */
+        .oversized-target {
+            flex: 1;
+            background-color: var(--bg-black);
+            color: var(--pure-white);
+            border: 8px solid var(--pure-white);
+            border-radius: 28px;
+            font-size: 2rem;
+            font-weight: 900;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 25px 15px;
+            text-align: center;
+            transition: background 0.2s, color 0.2s;
+            min-height: 150px;
+        }
+
+        /* Interactive and Keyboard Navigation Enhancements */
+        .oversized-target:focus, .oversized-target:hover {
+            background-color: var(--accent-yellow);
+            color: var(--bg-black);
+            border-color: var(--accent-yellow);
+            outline: 6px solid var(--focus-outline);
+            outline-offset: 4px;
+        }
+
+        .active-streaming {
+            background-color: var(--alert-red) !important;
+            border-color: var(--pure-white) !important;
+            color: var(--pure-white) !important;
+            animation: pulse 1.5s infinite alternate;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1.0); }
+            100% { transform: scale(0.98); }
+        }
+
+        /* Status & Live Speech Transcript Logging Bar */
+        .live-ticker {
+            border: 4px dashed var(--accent-yellow);
+            background-color: #121212;
+            padding: 20px;
+            border-radius: 16px;
+            text-align: center;
+            margin-top: 20px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: var(--accent-yellow);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <h2 style="color: var(--accent-yellow); font-size: 2.5rem; margin-bottom: 25px; font-weight: 900;">SCRIBE ACCESSIBLE MOBILITY</h2>
+        <button class="oversized-target" 
+                style="width: 100%; max-width: 600px;"
+                onclick="authenticateSession()"
+                aria-label="Secure Authorization Action. Double tap or click once to verify identity and enter the interactive system console.">
+            🔑 TAP TO LOGIN
+        </button>
+    </div>
+
+    <div id="app-dashboard">
+        <header>
+            <h1>Scribe Navigation</h1>
+        </header>
+
+        <main class="grid-layout">
+            <button id="node-mic" 
+                    class="oversized-target"
+                    aria-label="Microphone Voice Command Stream Node. Current status: Inactive. Tap once to open the audio booking channel."
+                    aria-pressed="false">
+                🎤 START AUDIO STREAM
+            </button>
+
+            <button id="node-modulation" 
+                    class="oversized-target"
+                    aria-label="Acoustic Voice Modulation Transformer Profile. Active setting: Natural Output. Tap to switch DSP parameters.">
+                ⚙️ VOICE MODULATION EFFECT
+                <span id="fx-indicator" style="font-size: 1.3rem; display: block; font-weight: normal; margin-top: 5px; color: var(--accent-yellow);">Active: Natural Output</span>
+            </button>
+
+            <button id="node-helpline" 
+                    class="oversized-target"
+                    aria-label="Emergency Escalation Assistance Node. Tap to initiate an immediate outbound connection to a live support representative.">
+                📞 CALL LIVE HELPLINE
+            </button>
+        </main>
+
+        <div class="live-ticker" role="region" aria-live="assertive">
+            <span id="ticker-output">System Boot Success. Waiting for Login authorization.</span>
+        </div>
+    </div>
+
+    <script>
+        // ========================================================
+        // 1. AUTOMATED NARRATOR ENGINE (TEXT-TO-SPEECH)
+        // ========================================================
+        function triggerAcousticNarration(messageText) {
+            if ('speechSynthesis' in window) {
+                // Clear the speech pipeline immediately to prevent stacked delays
+                window.speechSynthesis.cancel();
+
+                const speechObj = new SpeechSynthesisUtterance(messageText);
+                speechObj.rate = 1.05; // Tailored slightly fast for blind users used to audio menus
+                speechObj.pitch = 1.0;
+                window.speechSynthesis.speak(speechObj);
+            }
+            // Sync status directly into the high-contrast accessibility log component
+            document.getElementById('ticker-output').textContent = messageText;
+        }
+
+        // Auto-play vocal instructions upon full initial render
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                triggerAcousticNarration("Welcome to Scribe Mobility. Please locate and tap the primary login element filling the upper center of your interaction plane.");
+            }, 600);
+        });
+
+        // Simulates security clearance verification and loads interface smoothly
+        function authenticateSession() {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('app-dashboard').style.display = 'flex';
+            triggerAcousticNarration("Authentication successful. Main dashboard running. The workspace is divided vertically into three large action grids. Tap the upper field to broadcast audio commands, the middle section to adjust voice parameters, or the lower button to dial emergency services.");
+        }
+
+        // ========================================================
+        // 2. WEB AUDIO API HARDWARE MANIPULATION & SOUND FX GRAPH
+        // ========================================================
+        const micElement = document.getElementById('node-mic');
+        const modulationElement = document.getElementById('node-modulation');
+        const fxLabel = document.getElementById('fx-indicator');
+        const helplineElement = document.getElementById('node-helpline');
+
+        let processContext = null;
+        let hardwareInput = null;
+        let isTransmitting = false;
+
+        // Sound profiles loop indexing variables
+        let trackingIndex = 0; 
+        const modularPresets = ['natural', 'robot', 'alien'];
+
+        // Node definitions for structural DSP filtering
+        let spatialDelay = null;
+        let internalFeedback = null;
+        let genericOscillator = null;
+        let genericGain = null;
+
+        micElement.addEventListener('click', async () => {
+            if (!isTransmitting) {
+                try {
+                    // Claim physical device streaming permissions
+                    const mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                    
+                    processContext = new (window.AudioContext || window.webkitAudioContext)();
+                    hardwareInput = processContext.createMediaStreamSource(mediaStream);
+
+                    initializeAcousticDSPNetwork();
+                    compileStreamRoutingMap(modularPresets[trackingIndex]);
+
+                    // Visual and operational UI transformation updates
+                    micElement.classList.add('active-streaming');
+                    micElement.textContent = "🛑 TERMINATE MICROPHONE CHANNEL";
+                    micElement.setAttribute('aria-pressed', 'true');
+                    micElement.setAttribute('aria-label', 'Microphone Command Stream Node. Current status: Actively broadcasting live. Tap again to terminate connection.');
+
+                    triggerAcousticNarration("Voice communication channel initialized. Modulation rules applied successfully.");
+                    isTransmitting = true;
+                } catch (error) {
+                    triggerAcousticNarration("Hardware Access Error. Microphone connection denied by terminal policies.");
+                }
+            } else {
+                shutdownHardwareChannels();
+            }
+        });
+
+        function initializeAcousticDSPNetwork() {
+            // Establish Metallic echo feedback loop nodes
+            spatialDelay = processContext.createDelay(1.0);
+            internalFeedback = processContext.createGain();
+            spatialDelay.delayTime.value = 0.22;
+            internalFeedback.gain.value = 0.45;
+            
+            spatialDelay.connect(internalFeedback);
+            internalFeedback.connect(spatialDelay);
+
+            // Establish deep Ring Modulation parameters for surreal frequency shifts
+            genericOscillator = processContext.createOscillator();
+            genericGain = processContext.createGain();
+            genericOscillator.type = 'sawtooth';
+            genericOscillator.frequency.value = 65; 
+            genericGain.gain.value = 0;
+            
+            genericOscillator.connect(genericGain.gain);
+            genericOscillator.start();
+        }
+
+        function compileStreamRoutingMap(selectedProfile) {
+            if (!hardwareInput || !processContext) return;
+
+            // Sever previous layout branches cleanly to isolate filtering shifts
+            hardwareInput.disconnect();
+            spatialDelay.disconnect();
+            genericGain.disconnect();
+
+            if (selectedProfile === 'natural') {
+                // Route stream direct from mic straight out to client monitor hardware
+                hardwareInput.connect(processContext.destination);
+            } else if (selectedProfile === 'robot') {
+                // Route through parallel delay loop branches to simulate high-tech metal echo
+                hardwareInput.connect(processContext.destination);
+                hardwareInput.connect(spatialDelay);
+                spatialDelay.connect(processContext.destination);
+            } else if (selectedProfile === 'alien') {
+                // Modulate input frequencies via mathematical gain oscillator multiplying rings
+                hardwareInput.connect(genericGain);
+                genericGain.connect(processContext.destination);
+            }
+        }
+
+        // ========================================================
+        // 3. AUDIO DISPATCH CYCLING & CONNECTIVITY UTILITIES
+        // ========================================================
+        modulationElement.addEventListener('click', () => {
+            trackingIndex = (trackingIndex + 1) % modularPresets.length;
+            const currentSelection = modularPresets[trackingIndex];
+
+            if (currentSelection === 'natural') {
+                fxLabel.textContent = "Active: Natural Output";
+                modulationElement.setAttribute('aria-label', "Voice Modulation Transformer Profile. Selected: Natural Output.");
+                triggerAcousticNarration("Modulation target reconfigured to Natural raw output.");
+            } else if (currentSelection === 'robot') {
+                fxLabel.textContent = "Active: Metallic Industrial Echo";
+                modulationElement.setAttribute('aria-label', "Voice Modulation Transformer Profile. Selected: Robotic Echo.");
+                triggerAcousticNarration("Modulation target reconfigured to Metallic Industrial Robot Echo.");
+            } else if (currentSelection === 'alien') {
+                fxLabel.textContent = "Active: Deep-Space Ring Modulation";
+                modulationElement.setAttribute('aria-label', "Voice Modulation Transformer Profile. Selected: Deep Space Ring Modulation.");
+                triggerAcousticNarration("Modulation target reconfigured to Synthetic Alien Modulation.");
+            }
+
+            if (isTransmitting) {
+                compileStreamRoutingMap(currentSelection);
+            }
+        });
+
+        helplineElement.addEventListener('click', () => {
+            triggerAcousticNarration("Redirecting connection payload to administrative support desks immediately.");
+            setTimeout(() => {
+                window.location.href = "tel:+18005550199";
+            }, 1500);
+        });
+
+        function shutdownHardwareChannels() {
+            if (processContext) {
+                processContext.close();
+            }
+            micElement.classList.remove('active-streaming');
+            micElement.textContent = "🎤 START AUDIO STREAM";
+            micElement.setAttribute('aria-pressed', 'false');
+            micElement.setAttribute('aria-label', 'Microphone Command Stream Node. Current status: Inactive. Tap once to open the audio booking channel.');
+            
+            triggerAcousticNarration("Microphone processing pipeline dismantled safely.");
+            isTransmitting = false;
+        }
+    </script>
+</body>
+</html>
